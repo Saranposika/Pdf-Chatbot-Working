@@ -1,4 +1,10 @@
-const API_BASE_URL = 'http://localhost:8000';
+// Use relative URLs for API calls - works both locally and on Vercel
+// Locally: http://localhost:8000 -> http://localhost:8000/api/
+// On Vercel: https://yourdomain.vercel.app -> https://yourdomain.vercel.app/api/
+const API_BASE_URL = window.location.hostname === 'localhost' 
+  ? 'http://localhost:8000' 
+  : '/api';
+
 const dropZone = document.getElementById('dropZone');
 const fileInput = document.getElementById('fileInput');
 const fileDetails = document.getElementById('fileDetails');
@@ -51,7 +57,10 @@ async function uploadFile(file) {
 
   try {
     showMessage('Uploading PDF...', 'info');
-    const response = await fetch(`${API_BASE_URL}/upload`, {
+    const uploadUrl = window.location.hostname === 'localhost' 
+      ? `${API_BASE_URL}/upload`
+      : `${API_BASE_URL}/upload`;
+    const response = await fetch(uploadUrl, {
       method: 'POST',
       body: formData,
     });
@@ -77,7 +86,10 @@ async function askQuestion() {
   setLoading(true);
   answerText.textContent = '';
   citationList.innerHTML = '';
-  showMessage('Asking the PDF...', 'info');
+  showMessaskUrl = window.location.hostname === 'localhost'
+      ? `${API_BASE_URL}/ask`
+      : `${API_BASE_URL}/ask`;
+    const response = await fetch(askUrl
 
   try {
     const response = await fetch(`${API_BASE_URL}/ask`, {
@@ -136,7 +148,10 @@ askButton.addEventListener('click', askQuestion);
 questionInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
-    askQuestion();
+    const resetUrl = window.location.hostname === 'localhost'
+      ? `${API_BASE_URL}/reset`
+      : `${API_BASE_URL}/reset`;
+    await fetch(resetUrl
   }
 });
 

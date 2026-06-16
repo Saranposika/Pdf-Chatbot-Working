@@ -1,102 +1,264 @@
 # Deployment Guide - Vercel
 
 ## Overview
-This guide shows how to deploy your PDF RAG Chatbot to Vercel.
+This guide shows how to deploy your PDF RAG Chatbot to Vercel with a FastAPI backend and React/HTML frontend.
 
-## Why Vercel?
+## Important Notes
+
+### Backend Deployment Considerations
+⚠️ **Ollama Support**: Vercel serverless functions have limitations:
+- Cold start times: 5-30 seconds on first request
+- Request timeout: 60 seconds (pro) / 10 seconds (free)
+- No persistent storage between requests
+- Memory limitations
+
+**Solution**: Store vector embeddings and PDF data in a persistent external database (e.g., Pinecone, Supabase, MongoDB Atlas) rather than in-memory.
+
+### Why Vercel?
 - **Free tier** with generous limits
 - **Easy GitHub integration**
 - **Automatic deployments** on git push
-- **Serverless functions** support
+- **Serverless functions** for Python backend
+- **Static hosting** for frontend
 
 ## Prerequisites
 1. GitHub account
-2. Vercel account (sign up at vercel.com)
+2. Vercel account (free at vercel.com)
 3. Your code pushed to GitHub
+4. (Optional) External database for vector storage (Pinecone, Supabase, etc.)
 
-## Step 1: Prepare for Vercel
+## Step 1: Configure Environment Variables
 
-### 1.1 Create `api/` folder for serverless functions
-
+### 1.1 Create `.env.local` for local development
 ```bash
-mkdir -p api
+cd pdf-rag-chatbot
+cp .env.example .env.local
 ```
 
-### 1.2 Create `api/index.py` (Vercel serverless function)
-
-Move your Flask backend to work as a serverless function:
-
-```python
-# api/index.py
-from flask import Flask
-from flask_cors import CORS
-import sys
-import os
-
-# Add backend to path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'backend'))
-
-from backend.app import app
-
-# Create Vercel handler
-def handler(request):
-    return app(request)
+Edit `.env.local`:
+```
+OLLAMA_API_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.2
+GROK_API_KEY=your_grok_api_key
+FALLBACK_PROVIDER=grok
+MAX_FILE_SIZE=10485760
+CHUNK_SIZE=500
+CHUNK_OVERLAP=100
+TOP_K=3
 ```
 
-### 1.3 Create `vercel.json` configuration
-
-```json
-{
-  "version": 2,
-  "builds": [
-    {
-      "src": "api/index.py",
-      "use": "@vercel/python"
-    },
-    {
-      "src": "frontend",
-      "use": "@vercel/static"
-    }
-  ],
-  "routes": [
-    {
-      "src": "/api/(.*)",
-      "dest": "api/index.py"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "frontend/$1"
-    }
-  ]
-}
-```
-
-### 1.4 Create `requirements.txt` for Python dependencies
+### 1.2 Create `.env.production` for Vercel
+For production, you may want to use a different LLM provider since Ollama won't be accessible:
 
 ```
-Flask==2.3.2
-Flask-CORS==4.0.0
+OLLAMA_API_URL=http://your-ollama-server.com:11434  # Or use external LLM service
+OLLAMA_MODEL=llama3.2
+GROK_API_KEY=your_grok_api_key
+FALLBACK_PROVIDER=grok
+MAX_FILE_SIZE=10485760
+CHUNK_SIZE=500
+CHUNK_OVERLAP=100
+TOP_K=3
+```
+
+## Step 2: Verify Local Setup
+
+### 2.1 Test backend locally
+```bash
+python3 -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r backend/requirements.txt
+python -m uvicorn backend.app:app --reload --port 8000
+```
+
+### 2.2 Test frontend
+Open `frontend/index.html` in your browser or use a local server:
+```bash
+cd frontend
+python3 -m http.server 8080
+```
+
+Visit `http://localhost:8080`
+
+## Step 3: Prepare for Vercel
+
+### 3.1 Update requirements.txt
+Make sure all dependencies are included:
+```bash
+cat backend/requirements.txt >> requirements.txt  # Add to root
+```
+
+Root `requirements.txt` should contain:
+```
+FastAPI==0.104.1
+uvicorn==0.24.0
 python-dotenv==1.0.0
 PyPDF2==3.0.1
 requests==2.31.0
 numpy==1.24.3
-scipy==1.11.1
+scikit-learn==1.3.0
+chromadb==0.4.10
 ```
 
-## Step 2: Git Setup
-
-### 2.1 Initialize Git (if not done)
-
-```bash
-cd /path/to/pdf-rag-chatbot
-git init
+### 3.2 Create `.vercelignore` (optional but recommended)
+```
+venv/
+.git/
+.env.local
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
 ```
 
-### 2.2 Add all files
-
+### 3.3 Push to GitHub
 ```bash
+cd pdf-rag-chatbot
 git add .
+git commit -m "Prepare for Vercel deployment"
+git push origin main
 ```
+
+## Step 4: Deploy to Vercel
+
+### 4.1 Connect GitHub Repository
+1. Go to [vercel.com](https://vercel.com)
+2. Click "New Project"
+3. Select "Import Git Repository"
+4. Search for and select your `pdf-rag-chatbot` repository
+5. Click "Import"
+
+### 4.2 Configure Project
+1. **Project Name**: Keep default or customize
+2. **Framework Preset**: Select "Other"
+3. **Root Directory**: Keep default (or set to root if you have multiple projects)
+4. **Build Command**: Leave empty (Vercel auto-detects)
+5. **Output Directory**: Leave empty
+
+### 4.3 Set Environment Variables
+1. Go to "Settings" → "Environment Variables"
+2. Add the following variables:
+   - `OLLAMA_API_URL`: Your Ollama server URL (or external LLM service)
+   - `OLLAMA_MODEL`: Model name (e.g., `llama3.2`)
+   - `GROK_API_KEY`: Your Grok API key
+   - `FALLBACK_PROVIDER`: `grok`
+   - `MAX_FILE_SIZE`: `10485760`
+   - `CHUNK_SIZE`: `500`
+   - `CHUNK_OVERLAP`: `100`
+   - `TOP_K`: `3`
+
+3. Click "Deploy" for each environment (Production)
+
+### 4.4 Deploy
+1. Click "Deploy" button
+2. Wait for deployment to complete (2-5 minutes)
+3. You'll get a URL like `https://pdf-rag-chatbot.vercel.app`
+
+## Step 5: Test Your Deployment
+
+### 5.1 Test API endpoints
+```bash
+# Test health check
+curl https://your-project.vercel.app/api/health
+
+# Test upload (replace with an actual PDF file)
+curl -F "file=@sample.pdf" https://your-project.vercel.app/api/upload
+
+# Test ask
+curl -X POST https://your-project.vercel.app/api/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question": "What is this document about?"}'
+```
+
+### 5.2 Test in browser
+Visit `https://your-project.vercel.app` and:
+1. Upload a PDF file
+2. Ask a question
+3. Verify you get an answer with citations
+
+## Step 6: Monitoring & Troubleshooting
+
+### 6.1 View Logs
+1. Go to Vercel Dashboard
+2. Select your project
+3. Click "Deployments"
+4. View logs for the latest deployment
+
+### 6.2 Common Issues
+
+**Issue**: "502 Bad Gateway"
+- **Cause**: Backend crash or timeout
+- **Solution**: Check logs, verify dependencies in requirements.txt
+
+**Issue**: "CORS errors in frontend"
+- **Solution**: Already configured in `vercel.json` and `api/index.py`
+
+**Issue**: "Timeout on upload"
+- **Cause**: Large PDF or slow network
+- **Solution**: Increase timeout in `vercel.json` or reduce MAX_FILE_SIZE
+
+**Issue**: "Ollama not found"
+- **Cause**: Ollama not accessible from Vercel
+- **Solution**: Use external LLM service or self-hosted Ollama with public URL
+
+### 6.3 Performance Optimization
+- Use Grok API as primary (faster than local Ollama)
+- Cache embeddings in external database
+- Implement request queuing for long operations
+- Consider upgrading to Vercel Pro for longer timeouts
+
+## Step 7: Auto-Deployment
+
+Once connected to GitHub:
+1. Every push to `main` branch automatically redeploys
+2. Create a `preview` branch for staging deployments
+3. Use GitHub branch protection rules for safety
+
+## Step 8: Custom Domain (Optional)
+
+1. Go to Vercel Project Settings → Domains
+2. Add your custom domain (e.g., `rag-chatbot.com`)
+3. Follow DNS configuration instructions
+
+## File Structure for Vercel
+```
+pdf-rag-chatbot/
+├── api/
+│   └── index.py              # FastAPI handler for Vercel
+├── frontend/
+│   ├── index.html
+│   ├── script.js             # Updated with dynamic API URL
+│   ├── style.css
+│   └── styles.css
+├── backend/
+│   ├── __init__.py
+│   ├── app.py
+│   ├── config.py
+│   ├── pdf_processor.py
+│   ├── chunker.py
+│   ├── vector_store.py
+│   ├── llm_handler.py
+│   └── requirements.txt
+├── .env.example
+├── .vercelignore
+├── vercel.json               # Deployment configuration
+├── requirements.txt          # Python dependencies
+└── README.md
+```
+
+## Next Steps
+
+1. **Add Database**: Implement persistent storage (Pinecone, Supabase)
+2. **User Authentication**: Add login/signup (Auth0, Firebase)
+3. **Analytics**: Track usage (Vercel Analytics, Posthog)
+4. **Error Tracking**: Set up Sentry for error monitoring
+5. **CI/CD**: Add GitHub Actions for testing before deploy
+
+## Support & Resources
+- [Vercel Documentation](https://vercel.com/docs)
+- [FastAPI on Vercel](https://vercel.com/guides/deploying-a-fastapi-application-with-vercel)
+- [Python Runtime](https://vercel.com/docs/concepts/functions/serverless-functions/supported-languages#python)
 
 ### 2.3 Create initial commit
 
