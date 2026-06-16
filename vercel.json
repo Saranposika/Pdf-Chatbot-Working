@@ -2,11 +2,6 @@
   "version": 2,
   "buildCommand": "cd frontend && npm install 2>/dev/null || true",
   "outputDirectory": "frontend",
-  "env": {
-    "OLLAMA_API_URL": "@ollama_api_url",
-    "OLLAMA_MODEL": "@ollama_model",
-    "GROK_API_KEY": "@grok_api_key"
-  },
   "builds": [
     {
       "src": "api/index.py",
