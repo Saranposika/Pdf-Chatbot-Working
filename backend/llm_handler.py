@@ -64,12 +64,16 @@ class LLMHandler:
             f"Question: {question}\n\nAnswer:"
         )
 
-        answer = self.ask_ollama(prompt)
-        if answer:
-            return answer
-
-        answer = self.ask_grok(prompt)
-        if answer:
-            return answer
+        if config.FALLBACK_PROVIDER.lower() == 'grok':
+            answer = self.ask_grok(prompt)
+            if answer:
+                return answer
+        else:
+            answer = self.ask_ollama(prompt)
+            if answer:
+                return answer
+            answer = self.ask_grok(prompt)
+            if answer:
+                return answer
 
         return "The information is not present in the PDF"

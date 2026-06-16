@@ -12,6 +12,8 @@ class Config:
     OLLAMA_API_URL = os.getenv('OLLAMA_API_URL', 'http://localhost:11434')
     OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'llama3.2')
     GROK_API_KEY = os.getenv('GROK_API_KEY', '')
+    OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')
+    EMBEDDING_MODEL = os.getenv('EMBEDDING_MODEL', 'text-embedding-3-small')
     FALLBACK_PROVIDER = os.getenv('FALLBACK_PROVIDER', 'grok')
 
     MAX_FILE_SIZE = 50 * 1024 * 1024
